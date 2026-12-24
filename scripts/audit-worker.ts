@@ -1,12 +1,12 @@
 import { setTimeout as pause } from "node:timers/promises";
 import { loadEnvConfig } from "@next/env";
-import { AuditError, crawl, webUrl } from "../lib/crawler";
+import { AuditError, crawl, webUrl, type CrawlCheckpoint } from "../lib/crawler";
 import { database } from "../lib/database";
 import type { AuditJob } from "../lib/report";
 
 loadEnvConfig(process.cwd());
 
-type ClaimedJob = AuditJob & { start_url: string; lease_token: string };
+type ClaimedJob = AuditJob & { start_url: string; lease_token: string; checkpoint: CrawlCheckpoint | null };
 type Database = NonNullable<ReturnType<typeof database>>;
 
 const shutdown = new AbortController();
@@ -15,7 +15,7 @@ process.once("SIGTERM", () => shutdown.abort());
 
 async function processAudit(db: Database, job: ClaimedJob) {
   const signal = shutdown.signal;
-  async function updateJob(values: Record<string, string | number | null>) {
+  async function updateJob(values: Record<string, string | number | CrawlCheckpoint | null>) {
     const { data, error } = await db.from("audit_jobs").update(values)
       .eq("id", job.id).eq("lease_token", job.lease_token).gt("lease_until", new Date().toISOString())
       .select("id").abortSignal(AbortSignal.timeout(10_000)).maybeSingle();
@@ -28,17 +28,18 @@ async function processAudit(db: Database, job: ClaimedJob) {
     report = await crawl(webUrl(job.start_url), job.page_limit, {
       signal,
       timeout: 45 * 60_000,
-      onProgress: (count) => updateJob({
-        pages_crawled: count, lease_until: new Date(Date.now() + 120_000).toISOString(),
+      checkpoint: job.checkpoint,
+      onProgress: (count, checkpoint) => updateJob({
+        pages_crawled: count, checkpoint, lease_until: new Date(Date.now() + 120_000).toISOString(),
       }),
     });
   } catch (error) {
     if (signal.aborted) {
-      await updateJob({ status: "queued", pages_crawled: 0, lease_until: null, lease_token: null });
+      await updateJob({ status: "queued", lease_until: null, lease_token: null });
       return;
     }
     if (!(error instanceof AuditError)) throw error;
-    await updateJob({ status: "failed", error: error.message, lease_until: null, lease_token: null });
+    await updateJob({ status: "failed", error: error.message, lease_until: null, lease_token: null, checkpoint: null });
     return;
   }
 

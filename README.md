@@ -9,7 +9,8 @@ Built with Next.js 16, Tailwind CSS 4, and Supabase PostgreSQL.
 - Review a site health score, prioritized issues, and suggested fixes.
 - Filter findings by severity, search crawled URLs or titles, and filter pages by health status.
 - Compare audit results over time and export the full page inventory as CSV.
-- Run larger audits in a background worker and track progress from the dashboard.
+- Create an account with a username and password to save multiple sites and view each site's audit history across devices.
+- Run larger audits in a background worker that saves progress as it crawls.
 
 ## Run locally
 
@@ -28,14 +29,21 @@ Open [http://localhost:3000](http://localhost:3000). The dashboard opens with a 
 
 1. Create a Supabase project and apply the [database migrations](supabase/migrations) in filename order. Run the SQL in the Supabase SQL editor or use `npx supabase db push --remote` from a linked checkout.
 2. Copy [.env.example](.env.example) to `.env.local` and set both values below.
-3. Restart the app. New reports are saved to Supabase, and **Audit history** loads them for the current browser workspace. Access to that history depends on the browser's workspace cookie.
+3. Restart the app. Guest reports are saved to Supabase for the current browser workspace. Signed-in reports belong to the account.
 
 | Variable | Value |
 | --- | --- |
 | `SUPABASE_URL` | Your Supabase project URL |
 | `SUPABASE_SECRET_KEY` | Your Supabase server-side secret key |
+| `SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable key for password sign-in |
 
 Keep `.env.local` in your local workspace. Use your hosting provider's environment settings for production.
+
+## Create an account
+
+After applying the migrations and setting the Supabase environment variables, open **Sign in**, then **Create account**. Choose a username and password. Use **Add site** to save a website and the **Saved sites** menu to switch between reports, audit history, and crawl progress. Guest history remains available after signing out from the same browser.
+
+Accounts use Supabase Auth's password sign-in and work on the Supabase Free plan within its usage limits. Keep the Supabase Email provider enabled for password authentication. Sitecompass generates an internal login address and sends no email. Users should save their password because email recovery is unavailable.
 
 ## Run large audits
 
@@ -47,7 +55,7 @@ npm run crawl:worker
 
 Choose **100**, **500**, or **1,000** pages in **New audit**. Jobs are queued in Supabase and run one at a time. The worker keeps running when you close the dashboard. When you return, you can see progress or open the saved report.
 
-The page limit is a maximum. A run can finish sooner if it exhausts discoverable URLs or reaches the 45-minute time limit. If the worker stops unexpectedly, a running worker can reclaim the job and restart the crawl after the lease expires.
+The page limit is a maximum. A run can finish sooner if it exhausts discoverable URLs or reaches the 45-minute time limit. If a worker stops, the next worker can resume from the last saved checkpoint. Different saved sites can each have a job in the queue.
 
 ## Audit scope
 

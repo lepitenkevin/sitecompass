@@ -43,6 +43,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .breadcrumb { display: flex; align-items: center; gap: 11px; font-size: 13px; color: var(--muted); }
 .breadcrumb svg { color: var(--purple); }
 .breadcrumb strong { color: var(--ink); font-weight: 650; }
+.topbar-actions, .account-actions, .site-controls { display: flex; align-items: center; gap: 8px; }
+.account-name { color: var(--muted); font-size: 12px; max-width: 155px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-controls { flex-wrap: wrap; margin: 0 0 16px; }
+.site-controls label { font-size: 13px; font-weight: 650; }
+.site-controls select { max-width: min(52vw, 280px); color: var(--ink); background: white; border: 1px solid var(--border); border-radius: 8px; min-height: 38px; padding: 0 9px; }
 .crumb-divider { color: #a0a8bb; }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; white-space: nowrap; min-height: 38px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 650; transition: background .15s, border .15s; }
 .primary { background: var(--purple); color: white; box-shadow: 0 2px 3px #4832c524; }
@@ -187,6 +192,8 @@ td small, .history-row small { display: block; margin-top: 4px; color: var(--mut
   .sidebar-bottom { padding-inline: 0; }
 }
 @media (max-width: 680px) {
+  .account-name, .topbar:has(.topbar-actions form) .breadcrumb { display: none; }
+  .topbar:has(.topbar-actions form) { justify-content: flex-end; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar { height: auto; position: static; flex-direction: row; justify-content: space-between; padding: 9px 13px; }
   .brand > span:nth-child(2) { display: inline; font-size: 17px; }

@@ -15,6 +15,8 @@ export type CheckId = keyof typeof checks;
 export type Severity = (typeof checks)[CheckId]["level"];
 export const crawlLimits = [5, 10, 20, 100, 500, 1_000] as const;
 export const quickCrawlLimit = 20;
+export type SavedSite = { origin: string; start_url: string };
+export type AuditAccount = { username: string };
 export type AuditJob = {
   id: string;
   site: string;

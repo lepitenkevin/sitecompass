@@ -78,10 +78,13 @@ async function requestPage(url: URL, signal: AbortSignal) {
   });
 }
 
+export type CrawlCheckpoint = { pages: Page[]; seen: string[]; queue: string[]; attempts: number };
+
 type CrawlOptions = {
   timeout?: number;
   signal?: AbortSignal;
-  onProgress?: (count: number) => Promise<void>;
+  checkpoint?: CrawlCheckpoint | null;
+  onProgress?: (count: number, checkpoint: CrawlCheckpoint) => Promise<void>;
 };
 
 export async function crawl(site: URL, limit: number, options: CrawlOptions = {}): Promise<Report> {
@@ -169,16 +172,27 @@ export async function crawl(site: URL, limit: number, options: CrawlOptions = {}
     return { page, links };
   }
 
-  const pages = new Map<string, Page>();
-  const seen = new Set([site.href]);
-  const queue = [site];
+  const pages = new Map<string, Page>(options.checkpoint?.pages.map((page) => [page.url, page]));
+  const seen = new Set(options.checkpoint?.seen ?? [site.href]);
+  const queue = options.checkpoint?.queue.map((href) => webUrl(href)) ?? [site];
   const frontierLimit = Math.max(200, limit * 5);
-  let attempts = 0;
+  let attempts = options.checkpoint?.attempts ?? 0;
   let lastProgress = Date.now();
+  function saveProgress() {
+    return options.onProgress?.(pages.size, {
+      pages: Array.from(pages.values()), seen: Array.from(seen), queue: queue.map((link) => link.href), attempts,
+    });
+  }
+
   while (queue.length && pages.size < limit && attempts < limit * 2 && !signal.aborted) {
     const batch = queue.splice(0, Math.min(3, limit - pages.size, limit * 2 - attempts));
+    const results = await Promise.all(batch.map(inspect));
+    if (options.signal?.aborted) {
+      queue.unshift(...batch);
+      break;
+    }
     attempts += batch.length;
-    for (const result of await Promise.all(batch.map(inspect))) {
+    for (const result of results) {
       if (!result) continue;
       pages.set(result.page.url, result.page);
       seen.add(result.page.url);
@@ -189,13 +203,14 @@ export async function crawl(site: URL, limit: number, options: CrawlOptions = {}
       }
     }
     if (options.onProgress && Date.now() - lastProgress >= 4_000) {
-      await options.onProgress(pages.size);
+      await saveProgress();
       lastProgress = Date.now();
     }
     if (options.onProgress && queue.length && pages.size < limit && !signal.aborted) {
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
   }
+  if (options.signal?.aborted) await saveProgress();
   options.signal?.throwIfAborted();
   if (!pages.size) throw new AuditError(signal.aborted
     ? "The crawl timed out before it could audit a page."
