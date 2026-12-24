@@ -318,7 +318,7 @@ export default function Dashboard() {
         <span className="site-icon"><Globe2 size={18} /></span>
         <div><span className="project-label">CURRENT SITE</span><strong>{account ? activeSite ? domain(activeSite) : "No saved sites" : domain(report.site)}</strong></div>
       </div>
-      <div className="nav-label">SITE AUDIT</div>
+      <div className="nav-label">*SITE AUDIT*</div>
       <nav className="flex flex-col gap-1.5" aria-label="Site audit">
         {navigation.map(({ label, icon: Icon }) => <button key={label} className={`nav-link ${view === label ? "nav-active" : ""}`} onClick={() => navigate(label)} aria-label={label} aria-current={view === label ? "page" : undefined}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{view === label && <span className="nav-indicator" />}</button>)}
       </nav>
