@@ -126,14 +126,15 @@ export default function Dashboard({ username }: { username: string }) {
 
   useEffect(() => {
     let live = true;
-    const params = new URLSearchParams(window.location.search);
+    const next = new URL(window.location.href);
+    const params = next.searchParams;
     const origin = requestedSite?.origin ?? params.get("site");
     const endpoint = origin ? `/api/audits?site=${encodeURIComponent(origin)}` : "/api/audits";
     const authMessage = params.get("auth");
     if (authMessage) {
       if (authMessage === "signout-failed") setNotice("Sign-out failed. Try again.");
       params.delete("auth");
-      window.history.replaceState(null, "", params.size ? `?${params}` : "/");
+      window.history.replaceState(null, "", next);
     }
     workspaceFetch(endpoint).then(async (response) => {
       const result = await response.json();

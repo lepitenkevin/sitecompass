@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 
-export default function AccountForm({ available }: { available: boolean }) {
-  const [signup, setSignup] = useState(false);
+export default function AccountForm({ available, initialSignup }: { available: boolean; initialSignup: boolean }) {
+  const [signup, setSignup] = useState(initialSignup);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -28,7 +28,7 @@ export default function AccountForm({ available }: { available: boolean }) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Sign-in failed. Try again.");
-      window.location.replace("/");
+      window.location.replace("/dashboard");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Sign-in failed. Try again.");
       setPending(false);

@@ -23,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-After configuring Supabase, open [http://localhost:3000/login](http://localhost:3000/login) and sign in or create an account. The dashboard and audit API require a signed-in account. Choose **New audit** and enter a public URL to run a live audit of up to 5, 10, or 20 pages.
+Open the [public home page](http://localhost:3000) to see the available services and getting-started steps. After configuring Supabase, choose **Get started** to create an account or **Sign in** to open an existing account. The dashboard at `/dashboard` and the audit API require a signed-in account. Choose **New audit** and enter a public URL to run a live audit of up to 5, 10, or 20 pages.
 
 ## Connect Supabase
 
