@@ -15,8 +15,7 @@ export type CheckId = keyof typeof checks;
 export type Severity = (typeof checks)[CheckId]["level"];
 export const crawlLimits = [5, 10, 20, 100, 500, 1_000] as const;
 export const quickCrawlLimit = 20;
-export type SavedSite = { origin: string; start_url: string };
-export type AuditAccount = { username: string };
+export type SavedSite = { origin: string; start_url: string; created_at: string };
 export type AuditJob = {
   id: string;
   site: string;
@@ -34,15 +33,15 @@ export type Report = {
   limit: number;
   startUrl?: string;
   timedOut?: boolean;
-  sample?: boolean;
 };
 
-export function summarize(report: Report) {
+export function summarize(report?: Report) {
+  const pages = report?.pages ?? [];
   const counts = { Error: 0, Warning: 0, Notice: 0 };
   const states = { healthy: 0, issues: 0, broken: 0 };
   const affected = new Map<CheckId, Page[]>();
 
-  for (const page of report.pages) {
+  for (const page of pages) {
     for (const finding of page.findings) {
       counts[checks[finding].level]++;
       const pages = affected.get(finding) ?? [];
@@ -54,8 +53,8 @@ export function summarize(report: Report) {
     else states.healthy++;
   }
 
-  const score = report.pages.length
-    ? Math.max(0, 100 - Math.round((counts.Error * 18 + counts.Warning * 8 + counts.Notice * 4) / report.pages.length))
+  const score = pages.length
+    ? Math.max(0, 100 - Math.round((counts.Error * 18 + counts.Warning * 8 + counts.Notice * 4) / pages.length))
     : 0;
   const order = { Error: 0, Warning: 1, Notice: 2 };
   const issues = Array.from(affected, ([id, pages]) => ({ id, pages, ...checks[id] }))

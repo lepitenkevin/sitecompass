@@ -23,13 +23,13 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The dashboard opens with a sample report. Choose **New audit** and enter a public URL to run a live audit of up to 5, 10, or 20 pages. Without Supabase credentials, completed audits are saved in the browser.
+After configuring Supabase, open [http://localhost:3000/login](http://localhost:3000/login) and sign in or create an account. The dashboard and audit API require a signed-in account. Choose **New audit** and enter a public URL to run a live audit of up to 5, 10, or 20 pages.
 
 ## Connect Supabase
 
 1. Create a Supabase project and apply the [database migrations](supabase/migrations) in filename order. Run the SQL in the Supabase SQL editor or use `npx supabase db push --remote` from a linked checkout.
-2. Copy [.env.example](.env.example) to `.env.local` and set both values below.
-3. Restart the app. Guest reports are saved to Supabase for the current browser workspace. Signed-in reports belong to the account.
+2. Copy [.env.example](.env.example) to `.env.local` and set the three values below.
+3. Restart the app. Reports and crawl progress are saved to the signed-in account.
 
 | Variable | Value |
 | --- | --- |
@@ -41,7 +41,9 @@ Keep `.env.local` in your local workspace. Use your hosting provider's environme
 
 ## Create an account
 
-After applying the migrations and setting the Supabase environment variables, open **Sign in**, then **Create account**. Choose a username and password. Use **Add site** to save a website and the **Saved sites** menu to switch between reports, audit history, and crawl progress. Guest history remains available after signing out from the same browser.
+On the sign-in page, choose **Create an account** and set a username and password. Use **Add site** to save a website and the **Saved sites** menu to switch between reports, audit history, and crawl progress.
+
+Select a saved site and choose **Delete site** to permanently remove its audit history and cancel its queued or running audits.
 
 Accounts use Supabase Auth's password sign-in and work on the Supabase Free plan within its usage limits. Keep the Supabase Email provider enabled for password authentication. Sitecompass generates an internal login address and sends no email. Users should save their password because email recovery is unavailable.
 

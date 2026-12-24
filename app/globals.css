@@ -17,13 +17,45 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: "In
 button, select { cursor: pointer; }
 button:disabled, select:disabled { cursor: default; opacity: .65; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #8168fa; outline-offset: 3px; }
+.login-page { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); background: white; }
+.login-intro {
+  min-width: 0; display: grid; grid-template-rows: auto 1fr; padding: clamp(26px, 5vw, 72px);
+  color: #f8f6ff; background: radial-gradient(ellipse at 92% 90%, #483083 0%, transparent 61%), #17182b;
+}
+.login-brand { display: flex; align-items: center; gap: 12px; font-size: 23px; font-weight: 750; letter-spacing: -.045em; }
+.login-brand > span { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--purple); }
+.login-intro-content { align-self: center; max-width: 500px; padding-block: 38px; }
+.login-kicker { font-weight: 750; color: #cabdff; letter-spacing: .105em; text-transform: uppercase; font-size: 12px; }
+.login-intro h2 { margin-top: 13px; font-size: clamp(38px, 5.1vw, 70px); font-weight: 750; line-height: 1.02; letter-spacing: -.055em; }
+.login-intro ul { margin-top: 30px; display: grid; gap: 13px; color: #e9e3fa; }
+.login-intro li { display: flex; gap: 11px; align-items: center; }
+.login-intro li svg { color: #c7b4ff; flex-shrink: 0; }
+.login-main { display: grid; place-items: center; padding: 36px 24px; min-width: 0; }
+.login-content { width: min(100%, 380px); }
+.login-content h1 { font-size: clamp(34px, 4vw, 48px); }
+.login-content > p { margin-top: 10px; color: var(--muted); line-height: 1.55; }
+.login-form { display: grid; gap: 8px; margin-top: 23px; }
+.login-form label { font-weight: 650; }
+.login-form label:not(:first-child) { margin-top: 6px; }
+.login-form input { width: 100%; min-height: 45px; border: 1px solid #dce0ee; border-radius: 8px; padding: 9px 11px; color: var(--ink); background: white; }
+.login-form .password-hint { font-size: 12px; color: var(--muted); }
+.login-content .form-error { color: #a82746; font-size: 13px; }
+.login-form .login-submit { margin-top: 8px; min-height: 45px; }
+.login-switch { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 7px; align-items: center; color: var(--muted); }
+.login-switch .text-button { font-size: 14px; }
+@media (max-width: 680px) {
+  .login-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .login-intro { padding: 20px 24px; }
+  .login-intro-content { display: none; }
+  .login-main { place-items: start center; padding-block: 40px; }
+}
 .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
 .sidebar { position: sticky; top: 0; height: 100dvh; background: #17182b; color: #a5aac2; display: flex; flex-direction: column; padding: 27px 17px 19px; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; font-size: 22px; font-weight: 750; letter-spacing: -.9px; color: white; }
 .brand-mark { display: grid; place-items: center; border-radius: 10px; width: 35px; height: 35px; background: var(--purple); color: white; box-shadow: inset 0 0 0 1px #a895ff75; }
 .brand-dot { color: #a990ff; }
 .sidebar-project { display: flex; align-items: center; gap: 10px; background: #222339; border: 1px solid #31334c; border-radius: 11px; padding: 11px 10px; margin: 39px 0 33px; }
-.site-icon, .workspace-icon { flex: 0 0 33px; height: 33px; border-radius: 8px; background: #343050; color: #bbabff; display: grid; place-items: center; }
+.site-icon { flex: 0 0 33px; height: 33px; border-radius: 8px; background: #343050; color: #bbabff; display: grid; place-items: center; }
 .sidebar-project > div { min-width: 0; }
 .project-label, .nav-label { font-size: 10px; font-weight: 700; letter-spacing: .11em; color: #9a9fbd; }
 .sidebar-project strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f1efff; font-size: 13px; font-weight: 650; }
@@ -33,11 +65,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .nav-active, .nav-active:hover { background: #322a55; color: #e4dcff; }
 .nav-active svg { color: #b6a2ff; }
 .nav-indicator { position: absolute; right: 12px; width: 6px; height: 6px; border-radius: 50%; background: #a78bff; }
-.sidebar-bottom { display: flex; gap: 10px; align-items: center; padding: 17px 5px 1px; border-top: 1px solid #303149; margin-top: auto; }
-.workspace-icon { background: #272940; color: #b3a2ff; }
-.sidebar-bottom strong, .sidebar-bottom div span { display: block; }
-.sidebar-bottom strong { color: #ececfb; font-weight: 650; font-size: 12px; }
-.sidebar-bottom div span { font-size: 11px; margin-top: 3px; color: #a5aac2; }
 .main { min-width: 0; }
 .topbar { height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 32px; background: white; border-bottom: 1px solid var(--border); }
 .breadcrumb { display: flex; align-items: center; gap: 11px; font-size: 13px; color: var(--muted); }
@@ -48,6 +75,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .site-controls { flex-wrap: wrap; margin: 0 0 16px; }
 .site-controls label { font-size: 13px; font-weight: 650; }
 .site-controls select { max-width: min(52vw, 280px); color: var(--ink); background: white; border: 1px solid var(--border); border-radius: 8px; min-height: 38px; padding: 0 9px; }
+.delete-site-button { color: #a82746; }
+.destructive { background: #b62c4b; color: white; }
+.destructive:hover { background: #99243e; }
+#delete-site-description strong { overflow-wrap: anywhere; }
 .crumb-divider { color: #a0a8bb; }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; white-space: nowrap; min-height: 38px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 650; transition: background .15s, border .15s; }
 .primary { background: var(--purple); color: white; box-shadow: 0 2px 3px #4832c524; }
@@ -64,7 +95,7 @@ h1 { font-size: clamp(31px, 3.2vw, 42px); line-height: 1.1; letter-spacing: -.05
 .report-bar { min-height: 58px; background: #fff; border: 1px solid var(--border); border-radius: 11px; display: flex; align-items: center; gap: 10px; padding: 9px 14px; margin-bottom: 18px; }
 .report-icon { flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; color: var(--purple); background: var(--purple-soft); border-radius: 8px; }
 .report-domain { font-size: 14px; overflow-wrap: anywhere; }
-.sample-tag, .pages-total { white-space: nowrap; border-radius: 5px; color: #63577d; background: #f3effa; font-weight: 650; font-size: 11px; padding: 3px 7px; }
+.pages-total { white-space: nowrap; border-radius: 5px; font-weight: 650; font-size: 11px; padding: 3px 7px; }
 .report-date { color: var(--muted); display: flex; align-items: center; gap: 6px; font-size: 12px; margin-left: 4px; }
 .report-action { margin-left: auto; }
 .text-button { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; color: #5940d1; white-space: nowrap; font-size: 12px; }
@@ -186,10 +217,9 @@ td small, .history-row small { display: block; margin-top: 4px; color: var(--mut
   .shell { grid-template-columns: 65px minmax(0, 1fr); }
   .sidebar { align-items: center; gap: 14px; padding-inline: 7px; }
   .brand { padding: 0; }
-  .brand > span:nth-child(2), .sidebar-project, .nav-label, .sidebar-bottom div, .nav-link > span { display: none; }
+  .brand > span:nth-child(2), .sidebar-project, .nav-label, .nav-link > span { display: none; }
   .sidebar nav { width: 100%; margin-top: 13px; }
   .nav-link { min-height: 43px; justify-content: center; padding: 0; }
-  .sidebar-bottom { padding-inline: 0; }
 }
 @media (max-width: 680px) {
   .account-name, .topbar:has(.topbar-actions form) .breadcrumb { display: none; }
@@ -201,7 +231,6 @@ td small, .history-row small { display: block; margin-top: 4px; color: var(--mut
   .brand-mark svg { width: 19px; }
   .sidebar nav { width: auto; margin: 0; flex-direction: row; }
   .nav-link { min-height: 34px; width: 32px; }
-  .sidebar-bottom { display: none; }
   .topbar { height: 53px; }
   .topbar, .content { padding-inline: 13px; }
   .content { padding-block: 21px; }

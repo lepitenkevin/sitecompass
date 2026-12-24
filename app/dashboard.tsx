@@ -4,11 +4,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, Check, ChevronDown, CircleAlert, CircleCheck,
   Clock3, Compass, FileText, Globe2, History, Info, LayoutDashboard, LoaderCircle, Plus, Search,
-  TriangleAlert, X,
+  Trash2, TriangleAlert, X,
 } from "lucide-react";
-import { checks, crawlLimits, domain, pagePath, quickCrawlLimit, summarize, type AuditAccount, type AuditJob, type Report, type SavedSite, type Severity } from "@/lib/report";
-import { sample, sampleTrend } from "@/lib/sample";
-import AccountDialog from "./account-dialog";
+import { checks, crawlLimits, domain, pagePath, quickCrawlLimit, summarize, type AuditJob, type Report, type SavedSite, type Severity } from "@/lib/report";
 
 const navigation = [
   { label: "Overview", icon: LayoutDashboard },
@@ -22,7 +20,6 @@ const severities = [
   { level: "Warning", name: "Warnings", icon: TriangleAlert, detail: "Issues that need attention" },
   { level: "Notice", name: "Notices", icon: Info, detail: "Potential improvements" },
 ] as const;
-const storeKey = "sitecompass.reports.v1";
 const pageSize = 25;
 const date = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -30,6 +27,12 @@ const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric"
 function mergeReports(...lists: Report[][]) {
   return Array.from(new Map(lists.flat().map((report) => [report.id, report])).values())
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30);
+}
+
+async function workspaceFetch(url: string, options?: RequestInit) {
+  const response = await fetch(url, { cache: "no-store", ...options });
+  if (response.status === 401 && !options?.signal?.aborted) window.location.replace("/login");
+  return response;
 }
 
 function exportReport(report: Report) {
@@ -49,7 +52,7 @@ function exportReport(report: Report) {
 }
 
 function Trend({ report, reports }: { report: Report; reports: Report[] }) {
-  const points = report.sample ? sampleTrend : reports
+  const points = reports
     .filter((entry) => entry.site === report.site && entry.createdAt <= report.createdAt)
     .slice(0, 6).reverse().map((entry) => ({ date: shortDate.format(new Date(entry.createdAt)), score: summarize(entry).score }));
   const [active, setActive] = useState<number | null>(null);
@@ -92,9 +95,9 @@ function Trend({ report, reports }: { report: Report; reports: Report[] }) {
   </section>;
 }
 
-export default function Dashboard() {
+export default function Dashboard({ username }: { username: string }) {
   const [reports, setReports] = useState<Report[]>([]);
-  const [selected, setSelected] = useState("sample");
+  const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<View>("Overview");
   const [filter, setFilter] = useState<Severity | "All">("All");
   const [pageFilter, setPageFilter] = useState("All pages");
@@ -106,20 +109,18 @@ export default function Dashboard() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [storage, setStorage] = useState("browser");
   const [ready, setReady] = useState(false);
-  const [largeCrawls, setLargeCrawls] = useState(false);
   const [job, setJob] = useState<AuditJob | null>(null);
-  const [account, setAccount] = useState<AuditAccount | null>(null);
-  const [authAvailable, setAuthAvailable] = useState(false);
   const [sites, setSites] = useState<SavedSite[]>([]);
   const [activeSite, setActiveSite] = useState("");
   const [requestedSite, setRequestedSite] = useState<{ origin: string } | null>(null);
   const [addingSite, setAddingSite] = useState(false);
+  const [siteToDelete, setSiteToDelete] = useState<SavedSite | null>(null);
+  const [deletingSite, setDeletingSite] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  const selectedReport = reports.find((entry) => entry.id === selected);
-  const report = selectedReport ?? sample;
-  const hasReport = !account || Boolean(selectedReport);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const report = reports.find((entry) => entry.id === selected);
   const savedSite = sites.find((site) => site.origin === activeSite);
   const { counts, states, score, issues } = summarize(report);
 
@@ -134,24 +135,16 @@ export default function Dashboard() {
       params.delete("auth");
       window.history.replaceState(null, "", params.size ? `?${params}` : "/");
     }
-    fetch(endpoint, { cache: "no-store" }).then(async (response) => {
+    workspaceFetch(endpoint).then(async (response) => {
       const result = await response.json();
       if (!live) return;
       if (!response.ok) throw new Error(result.error);
-      let local: Report[] = [];
-      if (!result.account) {
-        try { local = JSON.parse(localStorage.getItem(storeKey) ?? "[]"); } catch { /* Storage can be disabled. */ }
-      }
-      const existing = mergeReports(result.reports ?? [], local);
-      setStorage(result.storage ?? "browser");
-      setAccount(result.account ?? null);
-      setAuthAvailable(Boolean(result.authAvailable));
-      setLargeCrawls(Boolean(result.largeCrawls));
+      const existing: Report[] = result.reports;
       setSites(result.sites ?? []);
       setActiveSite(result.activeSite ?? "");
       setJob(result.job ?? null);
       setReports(existing);
-      setSelected(existing[0]?.id ?? "sample");
+      setSelected(existing[0]?.id ?? null);
     }).catch((reason) => {
       if (!live) return;
       setNotice(reason instanceof Error ? reason.message : "The workspace could not load.");
@@ -167,7 +160,7 @@ export default function Dashboard() {
 
     async function poll() {
       try {
-        const response = await fetch(`/api/audits?job=${jobId}`, { cache: "no-store", signal: controller.signal });
+        const response = await workspaceFetch(`/api/audits?job=${jobId}`, { signal: controller.signal });
         if (controller.signal.aborted) return;
         if (response.status === 404) {
           setJob(null);
@@ -214,14 +207,15 @@ export default function Dashboard() {
   function openAudit(prefill = "") {
     setAddingSite(false);
     setUrl(prefill || savedSite?.start_url || "");
-    setLimit(report.sample ? 10 : largeCrawls ? report.limit : Math.min(report.limit, quickCrawlLimit));
+    setLimit(report?.limit ?? 10);
     setError("");
     dialog.current?.showModal();
   }
 
   function rememberSite(origin: string) {
     const next = new URL(window.location.href);
-    next.searchParams.set("site", origin);
+    if (origin) next.searchParams.set("site", origin);
+    else next.searchParams.delete("site");
     window.history.replaceState(null, "", next);
   }
 
@@ -231,7 +225,7 @@ export default function Dashboard() {
     setJob(null);
     setNotice("");
     setActiveSite(origin);
-    setSelected("sample");
+    setSelected(null);
     setReports([]);
     setRequestedSite({ origin });
     navigate("Overview");
@@ -244,6 +238,36 @@ export default function Dashboard() {
     dialog.current?.showModal();
   }
 
+  function openDeleteSite(site: SavedSite) {
+    setSiteToDelete(site);
+    setDeleteError("");
+    deleteDialog.current?.showModal();
+  }
+
+  async function deleteSite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!siteToDelete || deletingSite) return;
+    setDeletingSite(true);
+    setDeleteError("");
+    try {
+      const response = await workspaceFetch("/api/sites", {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ origin: siteToDelete.origin, created_at: siteToDelete.created_at }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "The site could not be deleted.");
+      const otherSites = sites.filter((site) => site.origin !== siteToDelete.origin);
+      setSites(otherSites);
+      chooseSite(otherSites[0]?.origin ?? "");
+      if (result.removed) setNotice(`${domain(siteToDelete.origin)} was deleted.`);
+      deleteDialog.current?.close();
+    } catch (reason) {
+      setDeleteError(reason instanceof Error ? reason.message : "The site could not be deleted.");
+    } finally {
+      setDeletingSite(false);
+    }
+  }
+
   async function runAudit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (running) return;
@@ -251,7 +275,7 @@ export default function Dashboard() {
     setError("");
     setNotice("");
     try {
-      const response = await fetch(addingSite ? "/api/sites" : "/api/audits", {
+      const response = await workspaceFetch(addingSite ? "/api/sites" : "/api/audits", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(addingSite ? { url } : { url, limit }),
       });
       const result = await response.json();
@@ -261,32 +285,10 @@ export default function Dashboard() {
         dialog.current?.close();
         return;
       }
-      const changingSite = Boolean(result.savedSite && result.savedSite.origin !== activeSite);
-      if (result.savedSite) {
-        const site: SavedSite = result.savedSite;
-        setSites((previous) => previous.some((entry) => entry.origin === site.origin) ? previous : [site, ...previous]);
-        setActiveSite(site.origin);
-        rememberSite(site.origin);
-      }
-      if (result.job) {
-        if (changingSite) {
-          chooseSite(result.savedSite.origin);
-        } else {
-          setJob(result.job);
-        }
-        dialog.current?.close();
-        return;
-      }
-      if (result.storage === "browser") {
-        try {
-          const previous = JSON.parse(localStorage.getItem(storeKey) ?? "[]") as Report[];
-          localStorage.setItem(storeKey, JSON.stringify(mergeReports([result.report], previous)));
-          if (result.warning) setNotice(result.warning);
-        } catch { setNotice("This browser couldn’t save the audit. Export it to keep a copy."); }
-      }
-      setStorage(result.storage);
-      if (changingSite) {
+      if (result.savedSite.origin !== activeSite) {
         chooseSite(result.savedSite.origin);
+      } else if (result.job) {
+        setJob(result.job);
       } else {
         setReports((previous) => mergeReports([result.report], previous));
         setSelected(result.report.id);
@@ -305,10 +307,10 @@ export default function Dashboard() {
     { label: "Have issues", count: states.issues, color: "amber" },
     { label: "Broken", count: states.broken, color: "red" },
   ];
-  const displayPages = report.pages.filter((page) => {
+  const displayPages = report?.pages.filter((page) => {
     const label = page.status === null || page.status >= 400 ? "Broken" : page.findings.length ? "Have issues" : "Healthy";
     return (pageFilter === "All pages" || pageFilter === label) && `${page.url} ${page.title}`.toLowerCase().includes(query.trim().toLowerCase());
-  });
+  }) ?? [];
   const pageOffset = pageIndex * pageSize;
 
   return <div className="shell">
@@ -316,21 +318,19 @@ export default function Dashboard() {
       <div className="brand"><span className="brand-mark"><Compass size={23} strokeWidth={2.2} /></span><span>Sitecompass<span className="brand-dot">.</span></span></div>
       <div className="sidebar-project">
         <span className="site-icon"><Globe2 size={18} /></span>
-        <div><span className="project-label">CURRENT SITE</span><strong>{account ? activeSite ? domain(activeSite) : "No saved sites" : domain(report.site)}</strong></div>
+        <div><span className="project-label">CURRENT SITE</span><strong>{activeSite ? domain(activeSite) : "No saved sites"}</strong></div>
       </div>
       <div className="nav-label">*SITE AUDIT*</div>
       <nav className="flex flex-col gap-1.5" aria-label="Site audit">
         {navigation.map(({ label, icon: Icon }) => <button key={label} className={`nav-link ${view === label ? "nav-active" : ""}`} onClick={() => navigate(label)} aria-label={label} aria-current={view === label ? "page" : undefined}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{view === label && <span className="nav-indicator" />}</button>)}
       </nav>
-      <div className="sidebar-bottom"><span className="workspace-icon"><Activity size={17} /></span><div><strong>SEO Workspace</strong><span>{storage === "supabase" ? "Supabase storage" : "Browser storage"}</span></div></div>
     </aside>
 
     <main className="main">
       <header className="topbar">
         <div className="breadcrumb"><Compass size={17} /><span>Site Audit</span><span className="crumb-divider">/</span><strong>{view}</strong></div>
         <div className="topbar-actions">
-          {account ? <form action="/auth/signout" method="post" className="account-actions"><span className="account-name" title={account.username}>{account.username}</span><button className="button secondary">Sign out</button></form>
-            : authAvailable && <AccountDialog />}
+          <form action="/auth/signout" method="post" className="account-actions"><span className="account-name" title={username}>{username}</span><button className="button secondary">Sign out</button></form>
           <button className="button primary" disabled={!ready} onClick={() => openAudit()}><Plus size={17} /> New audit</button>
         </div>
       </header>
@@ -342,16 +342,17 @@ export default function Dashboard() {
             <h1>{view === "Overview" ? "Site Audit" : view}</h1>
             <p>{view === "Overview" ? "Monitor your site’s health and see what needs fixing." : view === "Issues" ? "Review affected pages and prioritize technical fixes." : view === "Crawled pages" ? "Inspect the URLs and HTTP responses from this audit." : "Open previous reports to see how your site has changed."}</p>
           </div>
-          {hasReport && view !== "Audit history" && <button className="button secondary" onClick={() => exportReport(report)}><ArrowDownToLine size={16} /> Export CSV</button>}
+          {report && view !== "Audit history" && <button className="button secondary" onClick={() => exportReport(report)}><ArrowDownToLine size={16} /> Export CSV</button>}
         </div>
-        {account && <div className="site-controls">
+        <div className="site-controls">
           <label htmlFor="saved-site">Saved sites</label>
           <select id="saved-site" disabled={!ready || !sites.length} value={activeSite} onChange={(event) => chooseSite(event.target.value)}>
             {!sites.length && <option value="">No saved sites</option>}
             {sites.map((site) => <option key={site.origin} value={site.origin}>{domain(site.origin)}</option>)}
           </select>
           <button className="button secondary" disabled={!ready} onClick={openAddSite}><Plus size={16} /> Add site</button>
-        </div>}
+          {savedSite && <button className="button secondary delete-site-button" disabled={!ready} onClick={() => openDeleteSite(savedSite)}><Trash2 size={16} /> Delete site</button>}
+        </div>
 
         {notice && <div className="status-message" role="status"><Info size={17} />{notice}<button aria-label="Dismiss message" onClick={() => setNotice("")}><X size={16} /></button></div>}
         {job && <div className="crawl-progress" role="status">
@@ -359,19 +360,18 @@ export default function Dashboard() {
           <progress aria-label="Crawl progress" value={job.pages_crawled} max={job.page_limit} />
         </div>}
 
-        {!hasReport && view !== "Audit history" && <section className="card empty">
+        {!report && view !== "Audit history" && <section className="card empty">
           <Globe2 size={20} />{!ready ? "Loading site history…" : activeSite ? "Run an audit to see this site’s health and issues." : "Add a site to start saving audits to your account."}
         </section>}
-        {hasReport && view !== "Audit history" && <div className="report-bar">
+        {report && view !== "Audit history" && <div className="report-bar">
           <span className="report-icon"><Globe2 size={19} /></span>
           <strong className="report-domain">{domain(report.site)}</strong>
-          {report.sample && <span className="sample-tag">Sample report</span>}
           <span className="report-date"><Clock3 size={15} /> Audited {date.format(new Date(report.createdAt))}</span>
-          <button className="text-button report-action" disabled={!ready} onClick={() => openAudit(report.sample ? "" : report.startUrl ?? report.site)}>{report.sample ? "Audit your site" : "Run again"} <ArrowRight size={15} /></button>
+          <button className="text-button report-action" disabled={!ready} onClick={() => openAudit(report.startUrl ?? report.site)}>Run again <ArrowRight size={15} /></button>
         </div>}
-        {hasReport && view !== "Audit history" && report.timedOut && <div className="status-message"><Clock3 size={17} />The time limit was reached. This report includes the pages completed before it ended.</div>}
+        {view !== "Audit history" && report?.timedOut && <div className="status-message"><Clock3 size={17} />The time limit was reached. This report includes the pages completed before it ended.</div>}
 
-        {hasReport && view === "Overview" && <>
+        {report && view === "Overview" && <>
           <div className="overview-grid">
             <section className="card health-card">
               <div className="card-heading"><div><h2>Site health</h2><p>Overall technical SEO score</p></div><span className="health-icon"><Activity size={17} /></span></div>
@@ -412,7 +412,7 @@ export default function Dashboard() {
           </div>
         </>}
 
-        {hasReport && view === "Issues" && <section className="card list-card">
+        {report && view === "Issues" && <section className="card list-card">
           <div className="card-heading"><div><h2>Audit findings</h2><p>{issues.length} issue types across {report.pages.length} pages</p></div></div>
           <div className="filters" aria-label="Filter by severity">{(["All", "Error", "Warning", "Notice"] as const).map((value) => <button key={value} aria-pressed={filter === value} onClick={() => { setFilter(value); setExpanded(null); }}>{value === "All" ? "All issues" : `${value}s`}</button>)}</div>
           {issues.filter((issue) => filter === "All" || issue.level === filter).length ? issues.filter((issue) => filter === "All" || issue.level === filter).map((issue) => <div className="issue-item" key={issue.id}>
@@ -421,7 +421,7 @@ export default function Dashboard() {
           </div>) : <div className="empty"><CircleCheck size={21} /> No issues match this filter.</div>}
         </section>}
 
-        {hasReport && view === "Crawled pages" && <section className="card list-card">
+        {report && view === "Crawled pages" && <section className="card list-card">
           <div className="card-heading"><div><h2>Page inventory</h2><p>{displayPages.length} of {report.pages.length} crawled pages</p></div></div>
           <div className="page-filters"><label className="search"><Search size={17} /><input placeholder="Search URLs or titles" aria-label="Search URLs or titles" value={query} onChange={(event) => { setQuery(event.target.value); setPageIndex(0); }} /></label><select aria-label="Page status" value={pageFilter} onChange={(event) => { setPageFilter(event.target.value); setPageIndex(0); }}>{["All pages", ...breakdown.map((item) => item.label)].map((label) => <option key={label}>{label}</option>)}</select></div>
           {displayPages.length ? <div className="table-scroll"><table><thead><tr><th>Page</th><th>HTTP status</th><th>Findings</th></tr></thead><tbody>
@@ -432,8 +432,8 @@ export default function Dashboard() {
 
         {view === "Audit history" && <section className="card list-card">
           <div className="card-heading"><div><h2>Saved reports</h2><p>{reports.length} completed {reports.length === 1 ? "audit" : "audits"}</p></div></div>
-          {(account ? reports : [...reports, sample]).map((entry) => <button className="history-row" key={entry.id} onClick={() => { setSelected(entry.id); navigate("Overview"); }}>
-            <span className="report-icon"><Globe2 size={18} /></span><span><strong>{domain(entry.site)}</strong><small>{entry.sample ? "Sample report" : date.format(new Date(entry.createdAt))}</small></span><span className="history-score">{summarize(entry).score}%</span><ArrowRight size={16} />
+          {reports.map((entry) => <button className="history-row" key={entry.id} onClick={() => { setSelected(entry.id); navigate("Overview"); }}>
+            <span className="report-icon"><Globe2 size={18} /></span><span><strong>{domain(entry.site)}</strong><small>{date.format(new Date(entry.createdAt))}</small></span><span className="history-score">{summarize(entry).score}%</span><ArrowRight size={16} />
           </button>)}
         </section>}
       </div>
@@ -446,11 +446,23 @@ export default function Dashboard() {
         <label htmlFor="audit-url">Website URL</label>
         <input id="audit-url" name="url" autoFocus required maxLength={2048} placeholder="https://example.com" value={url} onChange={(event) => setUrl(event.target.value)} disabled={running} />
         {!addingSite && <><label htmlFor="audit-limit">Page limit</label>
-        <select id="audit-limit" value={limit} onChange={(event) => setLimit(Number(event.target.value))} disabled={running}>{crawlLimits.filter((value) => value <= quickCrawlLimit || largeCrawls).map((value) => <option key={value} value={value}>Up to {value.toLocaleString()} pages</option>)}</select>
+        <select id="audit-limit" value={limit} onChange={(event) => setLimit(Number(event.target.value))} disabled={running}>{crawlLimits.map((value) => <option key={value} value={value}>Up to {value.toLocaleString()} pages</option>)}</select>
         {limit > quickCrawlLimit && <p className="run-status">Large audits run in the background. You can close this tab and return later.</p>}</>}
         {error && <p className="form-error" role="alert">{error}</p>}
         {running && !addingSite && limit <= quickCrawlLimit && <p className="run-status" role="status">Checking public pages. This can take up to 30 seconds.</p>}
         <div className="dialog-actions"><button type="button" className="button secondary" disabled={running} onClick={() => dialog.current?.close()}>Cancel</button><button className="button primary" disabled={running}>{running ? <LoaderCircle size={17} className="animate-spin" /> : <Check size={17} />}{addingSite ? running ? "Saving…" : "Add site" : running ? limit > quickCrawlLimit ? "Queueing audit…" : "Running audit…" : "Run audit"}</button></div>
+      </form>
+    </dialog>
+
+    <dialog ref={deleteDialog} className="audit-dialog" aria-labelledby="delete-site-title" aria-describedby="delete-site-description" onCancel={(event) => { if (deletingSite) event.preventDefault(); }}>
+      <form onSubmit={deleteSite}>
+        <h2 id="delete-site-title">Delete this site?</h2>
+        <p id="delete-site-description">Deleting <strong>{siteToDelete?.origin}</strong> permanently removes its audit history and cancels its queued or running audits.</p>
+        {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button secondary" autoFocus disabled={deletingSite} onClick={() => deleteDialog.current?.close()}>Cancel</button>
+          <button type="submit" className="button destructive" disabled={deletingSite}>{deletingSite ? "Deleting…" : "Delete site"}</button>
+        </div>
       </form>
     </dialog>
   </div>;
