@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, Check, ChevronDown, CircleAlert, CircleCheck,
-  Clock3, Compass, FileText, Globe2, History, Info, LayoutDashboard, LoaderCircle, Plus, Search,
+  Clock3, FileText, Globe2, History, Info, LayoutDashboard, LoaderCircle, Plus, Search,
   Trash2, TriangleAlert, X,
 } from "lucide-react";
 import { checks, crawlLimits, domain, pagePath, quickCrawlLimit, summarize, type AuditJob, type Report, type SavedSite, type Severity } from "@/lib/report";
@@ -95,7 +95,7 @@ function Trend({ report, reports }: { report: Report; reports: Report[] }) {
   </section>;
 }
 
-export default function Dashboard({ username }: { username: string }) {
+export default function Dashboard() {
   const [reports, setReports] = useState<Report[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<View>("Overview");
@@ -126,16 +126,8 @@ export default function Dashboard({ username }: { username: string }) {
 
   useEffect(() => {
     let live = true;
-    const next = new URL(window.location.href);
-    const params = next.searchParams;
-    const origin = requestedSite?.origin ?? params.get("site");
+    const origin = requestedSite?.origin ?? new URLSearchParams(window.location.search).get("site");
     const endpoint = origin ? `/api/audits?site=${encodeURIComponent(origin)}` : "/api/audits";
-    const authMessage = params.get("auth");
-    if (authMessage) {
-      if (authMessage === "signout-failed") setNotice("Sign-out failed. Try again.");
-      params.delete("auth");
-      window.history.replaceState(null, "", next);
-    }
     workspaceFetch(endpoint).then(async (response) => {
       const result = await response.json();
       if (!live) return;
@@ -314,37 +306,22 @@ export default function Dashboard({ username }: { username: string }) {
   }) ?? [];
   const pageOffset = pageIndex * pageSize;
 
-  return <div className="shell">
-    <aside className="sidebar">
-      <div className="brand"><span className="brand-mark"><Compass size={23} strokeWidth={2.2} /></span><span>Sitecompass<span className="brand-dot">.</span></span></div>
-      <div className="sidebar-project">
-        <span className="site-icon"><Globe2 size={18} /></span>
-        <div><span className="project-label">CURRENT SITE</span><strong>{activeSite ? domain(activeSite) : "No saved sites"}</strong></div>
-      </div>
-      <div className="nav-label">*SITE AUDIT*</div>
-      <nav className="flex flex-col gap-1.5" aria-label="Site audit">
-        {navigation.map(({ label, icon: Icon }) => <button key={label} className={`nav-link ${view === label ? "nav-active" : ""}`} onClick={() => navigate(label)} aria-label={label} aria-current={view === label ? "page" : undefined}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{view === label && <span className="nav-indicator" />}</button>)}
-      </nav>
-    </aside>
-
-    <main className="main">
-      <header className="topbar">
-        <div className="breadcrumb"><Compass size={17} /><span>Site Audit</span><span className="crumb-divider">/</span><strong>{view}</strong></div>
-        <div className="topbar-actions">
-          <form action="/auth/signout" method="post" className="account-actions"><span className="account-name" title={username}>{username}</span><button className="button secondary">Sign out</button></form>
-          <button className="button primary" disabled={!ready} onClick={() => openAudit()}><Plus size={17} /> New audit</button>
-        </div>
-      </header>
-
-      <div className="content">
+  return <>
+      <div className="content workspace-content">
         <div className="page-header">
           <div>
             <div className="eyebrow"><span /> TECHNICAL SEO</div>
             <h1>{view === "Overview" ? "Site Audit" : view}</h1>
             <p>{view === "Overview" ? "Monitor your site’s health and see what needs fixing." : view === "Issues" ? "Review affected pages and prioritize technical fixes." : view === "Crawled pages" ? "Inspect the URLs and HTTP responses from this audit." : "Open previous reports to see how your site has changed."}</p>
           </div>
-          {report && view !== "Audit history" && <button className="button secondary" onClick={() => exportReport(report)}><ArrowDownToLine size={16} /> Export CSV</button>}
+          <div className="project-links">
+            {report && view !== "Audit history" && <button className="button secondary" onClick={() => exportReport(report)}><ArrowDownToLine size={16} /> Export CSV</button>}
+            <button className="button primary" disabled={!ready} onClick={() => openAudit()}><Plus size={17} /> New audit</button>
+          </div>
         </div>
+        <nav className="audit-views" aria-label="Site audit">
+          {navigation.map(({ label, icon: Icon }) => <button key={label} className="button secondary" aria-pressed={view === label} onClick={() => navigate(label)}><Icon size={16} aria-hidden="true" />{label}</button>)}
+        </nav>
         <div className="site-controls">
           <label htmlFor="saved-site">Saved sites</label>
           <select id="saved-site" disabled={!ready || !sites.length} value={activeSite} onChange={(event) => chooseSite(event.target.value)}>
@@ -438,7 +415,6 @@ export default function Dashboard({ username }: { username: string }) {
           </button>)}
         </section>}
       </div>
-    </main>
 
     <dialog ref={dialog} className="audit-dialog" aria-labelledby="audit-dialog-title" onCancel={(event) => { if (running) event.preventDefault(); }}>
       <form onSubmit={runAudit}>
@@ -458,7 +434,7 @@ export default function Dashboard({ username }: { username: string }) {
     <dialog ref={deleteDialog} className="audit-dialog" aria-labelledby="delete-site-title" aria-describedby="delete-site-description" onCancel={(event) => { if (deletingSite) event.preventDefault(); }}>
       <form onSubmit={deleteSite}>
         <h2 id="delete-site-title">Delete this site?</h2>
-        <p id="delete-site-description">Deleting <strong>{siteToDelete?.origin}</strong> permanently removes its audit history and cancels its queued or running audits.</p>
+        <p id="delete-site-description">Deleting <strong>{siteToDelete?.origin}</strong> permanently removes its audit and position history and cancels its queued or running audits.</p>
         {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
         <div className="dialog-actions">
           <button type="button" className="button secondary" autoFocus disabled={deletingSite} onClick={() => deleteDialog.current?.close()}>Cancel</button>
@@ -466,5 +442,5 @@ export default function Dashboard({ username }: { username: string }) {
         </div>
       </form>
     </dialog>
-  </div>;
+  </>;
 }

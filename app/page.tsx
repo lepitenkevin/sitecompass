@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Activity, ArrowRight, CircleAlert, Compass, FileDown, Globe2, History, ListChecks, ScanLine } from "lucide-react";
+import { Activity, ArrowRight, ChartNoAxesCombined, CircleAlert, Compass, Globe2, History, ListChecks, ScanLine } from "lucide-react";
 import "./home.css";
 
 export const metadata: Metadata = {
@@ -11,11 +11,11 @@ export const metadata: Metadata = {
 const signup = "/login?mode=signup";
 const services = [
   { icon: ScanLine, title: "Technical SEO audits", text: "Crawl your public pages and check titles, descriptions, headings, image alt text, HTTP errors, and indexing directives." },
-  { icon: CircleAlert, title: "Prioritized findings", text: "See errors, warnings, and notices with affected URLs and guidance on what to fix." },
-  { icon: Globe2, title: "Multiple saved sites", text: "Manage your websites in one account and switch between their reports and active crawls." },
+  { icon: CircleAlert, title: "Prioritized findings", text: "See affected URLs and guidance on what to fix. Export findings to CSV to share with your team." },
+  { icon: Globe2, title: "Projects", text: "Manage your websites in one account and switch between their reports and active crawls." },
   { icon: Activity, title: "Background crawls", text: "Audit up to 1,000 pages. Larger runs save progress so you can return later." },
   { icon: History, title: "Audit history", text: "Run another audit after making changes and compare your site health over time." },
-  { icon: FileDown, title: "CSV export", text: "Download crawled URLs, HTTP statuses, and issues to share with your team." },
+  { icon: ChartNoAxesCombined, title: "Position Tracking", text: "Compare keyword positions over time using manual entries or Search Console CSV imports." },
 ];
 
 const steps = [

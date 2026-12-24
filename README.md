@@ -10,6 +10,7 @@ Built with Next.js 16, Tailwind CSS 4, and Supabase PostgreSQL.
 - Filter findings by severity, search crawled URLs or titles, and filter pages by health status.
 - Compare audit results over time and export the full page inventory as CSV.
 - Create an account with a username and password to save multiple sites and view each site's audit history across devices.
+- View activity across all saved projects and compare keyword positions over time.
 - Run larger audits in a background worker that saves progress as it crawls.
 
 ## Run locally
@@ -43,9 +44,17 @@ Keep `.env.local` in your local workspace. Use your hosting provider's environme
 
 On the sign-in page, choose **Create an account** and set a username and password. Use **Add site** to save a website and the **Saved sites** menu to switch between reports, audit history, and crawl progress.
 
-Select a saved site and choose **Delete site** to permanently remove its audit history and cancel its queued or running audits.
+Select a saved site in **Site Audit** and choose **Delete site** to permanently remove its audit and position history and cancel its queued or running audits.
 
 Accounts use Supabase Auth's password sign-in and work on the Supabase Free plan within its usage limits. Keep the Supabase Email provider enabled for password authentication. Sitecompass generates an internal login address and sends no email. Users should save their password because email recovery is unavailable.
+
+## Track keyword positions
+
+Open **Position Tracking** and select a project. In **Manual positions**, enter a keyword, its position, and the date. Save another observation on a different date to see the change.
+
+To import average positions, export the Search results report from Google Search Console. Extract and upload the English `Queries.csv` file and choose the export's end date. Use comparable date ranges and filters for each snapshot. [Search Console export instructions](https://support.google.com/webmasters/answer/12919797?hl=en)
+
+Each source has its own history. Saving the same keyword, source, and date replaces that observation. New positions come from manual entries and CSV imports.
 
 ## Run large audits
 
