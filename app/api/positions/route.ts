@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { database } from "@/lib/database";
 import { normalizeKeyword, parseSearchConsoleCsv, PositionInputError } from "@/lib/position-import";
-import { isPositionSource, positionPageSize, type TrackedKeyword } from "@/lib/positions";
+import { isPositionDate, isPositionSource, positionPageSize, type PositionOverview, type TrackedKeyword } from "@/lib/positions";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -25,6 +25,15 @@ export async function GET(request: NextRequest) {
     const saved = await db.from("audit_sites").select("origin").eq("user_id", user.id).eq("origin", site).maybeSingle();
     if (saved.error) throw saved.error;
     if (!saved.data) return failure("The saved site was not found.", 404);
+    if (request.nextUrl.searchParams.get("view") === "overview") {
+      const date = request.nextUrl.searchParams.get("date");
+      if (date && !isPositionDate(date)) return failure("Choose a valid snapshot date.", 400);
+      const { data, error } = await db.rpc("site_position_overview", {
+        owner_id: user.id, requested_site: site, rank_source: source, requested_date: date || null,
+      });
+      if (error) throw error;
+      return NextResponse.json({ overview: data as PositionOverview }, { headers });
+    }
     const offset = (page - 1) * positionPageSize;
     const { data, count, error } = await db.rpc("site_position_history", {
       owner_id: user.id, requested_site: site, rank_source: source,
@@ -51,10 +60,8 @@ export async function POST(request: NextRequest) {
         body.version.length > 40 || !Number.isFinite(Date.parse(body.version)) || !isPositionSource(body.source)) {
       return failure("Choose a saved site and position source.", 400);
     }
-    const observedOn = typeof body.date === "string" ? body.date : "";
-    const date = new Date(observedOn);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(observedOn) || !Number.isFinite(date.valueOf()) ||
-        date.toISOString().slice(0, 10) !== observedOn || observedOn > new Date().toISOString().slice(0, 10)) {
+    const observedOn = body.date;
+    if (!isPositionDate(observedOn) || observedOn > new Date().toISOString().slice(0, 10)) {
       return failure("Choose a valid date that is today or earlier.", 400);
     }
     let input;

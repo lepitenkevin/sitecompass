@@ -4,12 +4,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { positionPageSize, type PositionSource, type TrackedKeyword } from "@/lib/positions";
 import { domain, type SavedSite } from "@/lib/report";
+import PositionOverview from "./position-overview";
+import "./positions.css";
 
 const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const dateLabel = (date: string) => shortDate.format(new Date(date));
 
 export default function PositionTracker({ sites, site }: { sites: SavedSite[]; site: SavedSite }) {
   const router = useRouter();
+  const [view, setView] = useState<"overview" | "keywords">("overview");
   const [source, setSource] = useState<PositionSource>("manual");
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
@@ -24,6 +27,7 @@ export default function PositionTracker({ sites, site }: { sites: SavedSite[]; s
   const [message, setMessage] = useState<{ error: boolean; text: string }>();
 
   useEffect(() => {
+    if (view !== "keywords") return;
     const controller = new AbortController();
     const query = new URLSearchParams({ site: site.origin, source, page: String(page) });
     setLoading(true);
@@ -40,7 +44,7 @@ export default function PositionTracker({ sites, site }: { sites: SavedSite[]; s
       if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : "Position data could not be loaded.");
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [site.origin, source, page, reload]);
+  }, [site.origin, source, page, reload, view]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,8 +98,13 @@ export default function PositionTracker({ sites, site }: { sites: SavedSite[]; s
         setSource(value);
         setPage(1);
         setMessage(undefined);
-      }}>{value === "manual" ? "Manual positions" : "Search Console"} </button>)}
+      }}>{value === "manual" ? "Manual positions" : "Search Console"}</button>)}
     </div>
+    <nav className="rank-tabs" aria-label="Position tracking views">
+      <button type="button" aria-pressed={view === "overview"} disabled={saving} onClick={() => setView("overview")}>Overview</button>
+      <button type="button" aria-pressed={view === "keywords"} disabled={saving} onClick={() => setView("keywords")}>Keywords</button>
+    </nav>
+    {view === "overview" ? <PositionOverview key={source} site={site.origin} source={source} revision={reload} openKeywords={() => setView("keywords")} /> : <>
     <section className="card workspace-form-card">
       <h2>{source === "manual" ? "Record a keyword position" : "Import Search Console positions"}</h2>
       {source === "manual" ?
@@ -136,5 +145,6 @@ export default function PositionTracker({ sites, site }: { sites: SavedSite[]; s
           </div>
         </> : <div className="empty">No keywords tracked for this source yet.</div>}
     </section>
+    </>}
   </>;
 }

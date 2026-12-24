@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Activity, ArrowRight, ChartNoAxesCombined, CircleAlert, Compass, Globe2, History, ListChecks, ScanLine } from "lucide-react";
+import { Activity, ArrowRight, ChartNoAxesCombined, CircleAlert, Compass, Globe2, History, ListChecks, ScanLine, Tag } from "lucide-react";
+import { FaFacebookF, FaInstagram, FaLinkedinIn, FaXTwitter } from "react-icons/fa6";
 import "./home.css";
 
 export const metadata: Metadata = {
@@ -9,6 +10,12 @@ export const metadata: Metadata = {
 };
 
 const signup = "/login?mode=signup";
+const socialLinks = [
+  { name: "Facebook", icon: FaFacebookF },
+  { name: "Instagram", icon: FaInstagram },
+  { name: "LinkedIn", icon: FaLinkedinIn },
+  { name: "X", icon: FaXTwitter },
+];
 const services = [
   { icon: ScanLine, title: "Technical SEO audits", text: "Crawl your public pages and check titles, descriptions, headings, image alt text, HTTP errors, and indexing directives." },
   { icon: CircleAlert, title: "Prioritized findings", text: "See affected URLs and guidance on what to fix. Export findings to CSV to share with your team." },
@@ -65,6 +72,7 @@ export default function Home() {
         <nav className="home-nav" aria-label="Home navigation">
           <a href="#services">Services</a>
           <a href="#getting-started">Getting started</a>
+          <a href="#pricing">Pricing</a>
         </nav>
         <div className="home-header-actions">
           <Link href="/login" className="home-signin">Sign in</Link>
@@ -116,11 +124,31 @@ export default function Home() {
           <Link className="button primary home-start-cta" href={signup}>Create an account <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
       </section>
+
+      <section id="pricing" className="home-width home-section home-pricing" aria-labelledby="pricing-title">
+        <div className="home-pricing-panel">
+          <div className="home-pricing-title">
+            <span className="home-service-icon"><Tag size={22} aria-hidden="true" /></span>
+            <h2 id="pricing-title">Pricing</h2>
+          </div>
+          <span className="home-pricing-status">Coming soon</span>
+        </div>
+      </section>
     </main>
 
     <footer className="home-width home-footer">
-      <Brand />
-      <Link className="home-signin" href="/login">Sign in</Link>
+      <div className="home-footer-identity">
+        <Brand />
+        <p>© {new Date().getUTCFullYear()} Sitecompass. All rights reserved.</p>
+      </div>
+      <div className="home-footer-actions">
+        <nav className="home-socials" aria-label="Social media">
+          {socialLinks.map(({ name, icon: Icon }) => <a key={name} href="#" aria-label={name}>
+            <Icon size={16} aria-hidden="true" />
+          </a>)}
+        </nav>
+        <Link className="home-signin" href="/login">Sign in</Link>
+      </div>
     </footer>
   </div>;
 }

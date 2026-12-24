@@ -56,6 +56,8 @@ To import average positions, export the Search results report from Google Search
 
 Each source has its own history. Saving the same keyword, source, and date replaces that observation. New positions come from manual entries and CSV imports.
 
+Use **Overview** to select a snapshot, see average position and ranking bands, and compare keyword movement with the previous recorded date. Movement uses keywords present on both dates. **Keywords** opens the entry form, CSV import, and recent history for individual keywords.
+
 ## Run large audits
 
 With Supabase configured, run the worker from the project directory in a separate terminal.
