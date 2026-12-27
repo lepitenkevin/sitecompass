@@ -4,6 +4,13 @@ Sitecompass is a technical SEO auditor for public websites. It crawls up to 1,00
 
 Built with Next.js 16, Tailwind CSS 4, and Supabase PostgreSQL.
 
+## Test account
+
+Try Sitecompass with the test account. [Open the login page](https://sitecompass-eta.vercel.app/login)
+
+- **Username** `test`
+- **Password** `test123456789`
+
 ## Features
 
 - Review a site health score, prioritized issues, and suggested fixes.
